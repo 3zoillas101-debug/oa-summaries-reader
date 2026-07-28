@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>OA Summaries — Reader</title>
+<style>
+:root{--bg:#e9eef3;--panel:#fff;--ink:#1b2735;--muted:#6b7a8f;--border:#d0d9e4;
+--blue:#1f5fa8;--blue-dark:#16457a;--blue-light:#e8f0fa;
+--green:#2e8b57;--red:#c0392b;--yellow:#e8a317;--nav:#1b2735}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+button{font-family:inherit;cursor:pointer}
+.hidden{display:none!important}
+.topbar{background:var(--nav);color:#fff;display:flex;align-items:center;padding:0 14px;height:46px;gap:10px;flex-wrap:nowrap;overflow-x:auto}
+.topbar .brand{font-weight:700;font-size:14px;white-space:nowrap}.topbar .brand span{color:#6fbfff}
+.topbar .spacer{flex:1;min-width:4px}
+.topbar button{background:#2d3f56;color:#fff;border:none;padding:7px 12px;border-radius:4px;font-size:12px;font-weight:600;white-space:nowrap}
+.topbar button:hover{background:#3a516f}
+.wrap{display:flex;height:calc(100% - 46px - 44px)}
+.sidebar{width:270px;background:#f4f7fa;border-right:1px solid var(--border);overflow-y:auto;padding:12px;flex-shrink:0;position:relative}
+.sidebar h4{margin:4px 0 8px;font-size:11px;text-transform:uppercase;color:var(--muted);letter-spacing:.8px;font-weight:700}
+#bookmarkSearch{width:100%;background:#fff;border:1px solid var(--border);border-radius:4px;padding:7px 9px;font-size:12px;font-family:inherit;margin-bottom:10px}
+#bookmarkSearch:focus{outline:2px solid var(--blue)}
+#bookmarkSearchResults{position:absolute;left:12px;right:12px;top:42px;background:#fff;border:1px solid var(--border);border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.15);z-index:20;max-height:70vh;overflow-y:auto}
+.sr-item{padding:8px 10px;font-size:12px;border-bottom:1px solid var(--border);cursor:pointer}
+.sr-item:last-child{border-bottom:none}
+.sr-item:hover{background:var(--blue-light)}
+.sr-item .sr-ch{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.ch-row{display:flex;flex-direction:column;align-items:stretch;margin-bottom:6px}
+.ch-row .chHead{display:flex;gap:4px;align-items:stretch}
+.ch-row .caretBtn{flex-shrink:0;width:22px;background:#fff;border:1px solid var(--border);border-radius:4px;font-size:10px;color:var(--muted);cursor:pointer}
+.ch-row .caretBtn:hover{background:var(--blue-light)}
+.ch-row .chBtn{flex:1;text-align:left;background:#fff;border:1px solid var(--border);border-radius:4px;padding:8px 10px;font-size:12px;color:var(--ink);line-height:1.25}
+.ch-row .chBtn:hover{background:var(--blue-light);border-color:var(--blue)}
+.ch-row .chBtn.active{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:600}
+.ch-row .cnt{font-size:10.5px;opacity:.7;display:block;margin-top:1px}
+.topic-list{margin:4px 0 2px 4px;border-left:2px solid var(--border);padding-left:6px}
+.topic-item{display:block;width:100%;text-align:left;background:transparent;border:none;border-radius:3px;padding:5px 6px;font-size:11.5px;color:#33425a;line-height:1.3}
+.topic-item:hover{background:var(--blue-light)}
+.topic-item.active{background:var(--blue);color:#fff;font-weight:600}
+.topic-item .tp{float:right;color:var(--muted);font-size:10px;margin-left:6px}
+.topic-item.active .tp{color:#dceafd}
+.bar{width:auto;height:6px;background:#e3ecf5;border-radius:4px;overflow:hidden;margin-top:4px}
+.bar .fill{height:100%;background:var(--green);transition:width .3s}.bar .fill.low{background:var(--red)}.bar .fill.mid{background:var(--yellow)}
+.main{flex:1;overflow-y:auto;padding:24px 32px;background:var(--bg)}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:24px 28px;max-width:900px;margin:0 auto 18px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.pdf-loadbox{text-align:center;padding:40px 20px}
+.pdf-stats{background:var(--blue-light);border:1px solid var(--blue);border-radius:6px;padding:12px 16px;margin-bottom:14px;display:flex;gap:24px;flex-wrap:wrap;font-size:12px;color:var(--muted);max-width:900px;margin-left:auto;margin-right:auto}
+.pdf-stats b{display:block;font-size:16px;color:var(--blue);margin-top:2px}
+.pdf-page-wrap{position:relative;display:inline-block;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15);margin:0 auto}
+.pdf-page-wrap canvas{display:block}
+.textLayer{position:absolute;inset:0;overflow:hidden;line-height:1}
+.textLayer span{position:absolute;white-space:pre;color:transparent;transform-origin:0 0;cursor:text}
+.textLayer ::selection{background:rgba(31,95,168,.35)}
+#pdfHlLayer{pointer-events:none}
+.hl-overlay{position:absolute;background:rgba(255,243,176,.55);cursor:pointer;mix-blend-mode:multiply;pointer-events:auto}
+.hl-popup{position:fixed;z-index:200;background:#1b2735;color:#fff;padding:7px 14px;border-radius:5px;font-size:12px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.pdf-nav-input{width:60px;background:#fff;border:none;border-radius:4px;padding:6px 8px;font-size:12.5px;text-align:center}
+.bottom{background:#2d3f56;color:#fff;display:flex;align-items:center;padding:0 14px;height:44px;gap:10px}
+.bottom button{background:#415570;color:#fff;border:none;padding:8px 18px;border-radius:4px;font-size:12.5px;font-weight:600}
+.bottom button:hover:not(:disabled){background:#556c89}
+.bottom .spacer{flex:1}
+.modal-bg{position:fixed;inset:0;background:rgba(20,30,45,.6);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
+.modal{background:#fff;border-radius:8px;max-width:760px;width:100%;max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.modal-head{padding:16px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.modal-head h2{margin:0;font-size:16px;color:var(--ink)}
+.modal-head button{background:transparent;border:none;font-size:22px;color:var(--muted);cursor:pointer}
+.modal-body{padding:18px 22px}
+.search-result{padding:10px 12px;border:1px solid var(--border);border-radius:5px;margin-bottom:6px;font-size:13px;line-height:1.5}
+.search-result .meta{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}
+.empty{text-align:center;color:var(--muted);padding:30px;font-size:13px}
+@media(max-width:800px){.sidebar{width:160px;padding:8px}.main{padding:14px}.card{padding:16px}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">OA Summaries <span>• Reader</span></div>
+  <div class="spacer"></div>
+  <button id="highlightsBtn">🖍 My Highlights</button>
+  <button id="exportBtn">⬇ Export Backup</button>
+  <button id="importBtn">⬆ Import Backup</button>
+  <button id="resetProgBtn">↻ Reset Progress</button>
+</div>
+<div class="wrap">
+  <aside class="sidebar">
+    <input type="text" id="bookmarkSearch" placeholder="🔍 Find topic...">
+    <div id="bookmarkSearchResults" class="hidden"></div>
+    <h4>Chapters</h4>
+    <div id="pdfChList"></div>
+  </aside>
+  <section class="main">
+    <div class="card" id="pdfLoadCard">
+      <div class="pdf-loadbox">
+        <h2>Loading…</h2>
+        <p style="color:var(--muted)">Opening the reader.</p>
+      </div>
+    </div>
+    <div class="card hidden" id="pdfViewCard">
+      <div class="pdf-stats" id="pdfStats"></div>
+      <div id="pdfPageOuter" style="max-width:900px;margin:0 auto;text-align:center">
+        <div class="pdf-page-wrap" id="pdfPageWrap">
+          <canvas id="pdfCanvas"></canvas>
+          <div class="textLayer" id="pdfTextLayer"></div>
+          <div id="pdfHlLayer" style="position:absolute;inset:0"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<input type="file" id="backupFileInput" accept="application/json" class="hidden">
+<div class="hl-popup hidden" id="hlPopup">🖍 Highlight</div>
+<div class="bottom" id="readerBottom">
+  <button id="pdfPrevBtn">◄ Previous</button>
+  <button id="pdfNextBtn">Next ►</button>
+  <div class="spacer"></div>
+  <span style="font-size:12.5px">Page</span>
+  <input type="number" id="pdfPageInput" class="pdf-nav-input" min="1" value="1">
+  <span id="pdfPageTotal" style="font-size:12.5px">/ —</span>
+</div>
+<div class="modal-bg hidden" id="modal">
+  <div class="modal">
+    <div class="modal-head"><h2 id="modalTitle">—</h2><button id="modalClose">×</button></div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+<script src="pdf.min.js"></script>
+<script>
+function $(id){return document.getElementById(id);}
+function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function openModal(title,html){$('modalTitle').textContent=title;$('modalBody').innerHTML=html;$('modal').classList.remove('hidden');}
+function closeModal(){$('modal').classList.add('hidden');}
+$('modalClose').onclick=closeModal;
+$('modal').onclick=e=>{if(e.target.id==='modal')closeModal();};
+
+pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';
+const PDF_TOTAL_PAGES=6561;
+const CHAPTER_FILES=['01-table-of-contents','02-general-procedural-anesthesia','03-obstetric-anesthesia','04-pediatric-anesthesia','05-cardiac-anesthesia-cardiology','06-trauma-critical-care','07-neuroanesthesia-neurology','08-regional-anesthesia-acute-pain','09-chronic-pain-medicine','10-airway-management','11-pharmacology-anesthetic-agents','12-endocrine-metabolic','13-renal-fluid-electrolyte-acid-base','14-hepatic-gi-transplant','15-hematology-transfusion-coagulation','16-statistics-research-methods','17-quality-safety-ethics-professionalism','18-perioperative-medicine-preop-evaluation','19-geriatric-anesthesia','20-ambulatory-office-based-non-or-anesthesia','21-sustainability-environmental-impact','22-monitoring-equipment-technology','23-orthopedic-ent-ophthalmic-other-surgical','24-respiratory-pulmonary-physiology','25-neuromuscular-genetic-systemic-disease','26-toxicology-environmental-emergencies'];
+const BOOKMARKS=[{"t":"Table of Contents","p":1,"k":[]},{"t":"General & Procedural Anesthesia","p":18,"k":[{"t":"Awareness Under General Anesthesia","p":18,"k":[]},{"t":"Mechanisms of Consciousness","p":25,"k":[]},{"t":"Meyer-Overton Correlation","p":32,"k":[]},{"t":"Controlled Hypotension","p":37,"k":[]},{"t":"Emergence from General Anesthesia","p":44,"k":[]},{"t":"Stages of Anesthesia","p":51,"k":[]},{"t":"Delayed Emergence After Anesthesia","p":57,"k":[]}]},{"t":"Obstetric Anesthesia","p":63,"k":[{"t":"Neuraxial Anatomy and Anesthetic Technique in Labor and Delivery","p":63,"k":[]},{"t":"Obstetric Trauma","p":75,"k":[]},{"t":"Venous Thromboembolism in Pregnancy","p":86,"k":[]},{"t":"Uteroplacental Circulation","p":93,"k":[]},{"t":"Placenta: Anatomy, Physiology and Transfer of Drugs","p":100,"k":[]},{"t":"Airway Considerations in Pregnancy","p":110,"k":[]},{"t":"Thyroid Disease in Pregnancy","p":115,"k":[]},{"t":"Obstetrical Emergencies","p":122,"k":[]},{"t":"Labor Analgesia Options","p":133,"k":[]},{"t":"Neuraxial Complications in Obstetric Anesthesia","p":140,"k":[]},{"t":"Preterm Labor and Tocolysis","p":148,"k":[]},{"t":"Normal and Abnormal Lab Values in Pregnancy","p":154,"k":[]},{"t":"Fetal Malpresentation and Malposition","p":161,"k":[]},{"t":"Renal Physiology and Pathology in Pregnancy","p":169,"k":[]},{"t":"Trial of Labor After Cesarean Section","p":175,"k":[]},{"t":"Stages of Labor","p":181,"k":[]},{"t":"Obesity in Pregnancy","p":188,"k":[]},{"t":"Pregnancy and Neurologic Disorders","p":196,"k":[]},{"t":"Infections During Pregnancy","p":204,"k":[]},{"t":"Physiologic Changes in Pregnancy","p":212,"k":[]},{"t":"Pulmonary Hypertension in Pregnancy","p":223,"k":[]},{"t":"Liver Pathology in Pregnancy","p":233,"k":[]},{"t":"Multiple Gestation Pregnancy","p":243,"k":[]},{"t":"Placenta Accreta Spectrum","p":254,"k":[]},{"t":"Anesthesia for Cervical Cerclage","p":266,"k":[]},{"t":"Intracranial Lesions in Pregnancy","p":278,"k":[]},{"t":"Hematologic Changes and Diseases in Pregnancy","p":286,"k":[]},{"t":"Congenital Heart Diseases and Pregnancy: Part 1","p":294,"k":[]},{"t":"Congenital Heart Diseases and Pregnancy: Part 2","p":302,"k":[]},{"t":"Substance Use Disorder in Pregnancy","p":309,"k":[]},{"t":"Transfusion Medicine and Pregnancy","p":318,"k":[]},{"t":"Acute Respiratory Failure in Pregnancy: Clinical Presentation and Diagnosis","p":327,"k":[]},{"t":"Acute Respiratory Failure in Pregnancy: ICU Management and Anesthetic Considerations","p":331,"k":[]},{"t":"Postpartum Hemorrhage: Etiologies, Risk Factors, and Prevention","p":337,"k":[]},{"t":"Postpartum Tubal Ligation","p":346,"k":[]},{"t":"Postpartum Hemorrhage: Management","p":351,"k":[]},{"t":"Cardiopulmonary Resuscitation in Pregnancy","p":358,"k":[]},{"t":"Cardiovascular Changes in Pregnancy","p":368,"k":[]},{"t":"Management of Pregnant Patients on Anticoagulation","p":375,"k":[]},{"t":"Coagulation Changes in Pregnancy","p":384,"k":[]},{"t":"Anesthesia for Maternal-Fetal Procedures: An Overview","p":392,"k":[]},{"t":"Tocolytics and Uterotonics","p":398,"k":[]},{"t":"Hypertensive Disorders of Pregnancy","p":405,"k":[]},{"t":"Drug Metabolism in Pregnancy","p":413,"k":[]},{"t":"Postcesarean Delivery Analgesia","p":419,"k":[]},{"t":"Fetal Heart Rate Tracing Interpretation","p":427,"k":[]},{"t":"Nonobstetric Surgery in Pregnancy","p":434,"k":[]},{"t":"Amniotic Fluid Embolism","p":441,"k":[]},{"t":"Anesthetic Management of Cesarean Delivery","p":448,"k":[]},{"t":"Magnesium in Pregnancy","p":459,"k":[]},{"t":"Fetal Circulation, Transition at Birth, and Persistent Fetal Circulation","p":466,"k":[]},{"t":"Lactation and Anesthesia","p":474,"k":[]},{"t":"Antiphospholipid synd: Mgmt in labor","p":479,"k":[]},{"t":"Maternal mortality causes","p":481,"k":[]},{"t":"Asthma: Postpartum hemorrhage treatment","p":482,"k":[]}]},{"t":"Pediatric Anesthesia","p":484,"k":[{"t":"Pediatric Trauma","p":484,"k":[]},{"t":"Necrotizing Enterocolitis","p":498,"k":[]},{"t":"Atlantoaxial Instability","p":508,"k":[]},{"t":"Whole Blood Transfusions in Pediatric Anesthesia","p":520,"k":[]},{"t":"Anesthesia for Noncardiac Surgery in Patients with Congenital Heart Disease","p":528,"k":[]},{"t":"Social Drivers of Health in Pediatric Perioperative Care","p":540,"k":[]},{"t":"Complete Atrioventricular Canal Defects","p":548,"k":[]},{"t":"Awake Craniotomy in Children","p":558,"k":[]},{"t":"Williams Syndrome","p":569,"k":[]},{"t":"Congenital Diaphragmatic Hernia","p":578,"k":[]},{"t":"Coarctation of the Aorta","p":589,"k":[]},{"t":"Bronchopulmonary Dysplasia","p":601,"k":[]},{"t":"Tetralogy of Fallot","p":611,"k":[]},{"t":"Pediatric Respiratory Physiology","p":624,"k":[]},{"t":"Meconium Aspiration Syndrome","p":634,"k":[]},{"t":"Atrial Septal Defects","p":641,"k":[]},{"t":"Pediatric Anemia","p":650,"k":[]},{"t":"Achondroplasia","p":664,"k":[]},{"t":"Pediatric Pulmonary Hypertension: Classification, Pathophysiology, and Diagnosis","p":672,"k":[]},{"t":"Pediatric Pulmonary Hypertension: Anesthetic Considerations","p":682,"k":[]},{"t":"Fontan Circulation","p":691,"k":[]},{"t":"Retinopathy of Prematurity","p":701,"k":[]},{"t":"Beckwith-Weideman Syndrome","p":710,"k":[]},{"t":"Trisomy 18 and 13","p":716,"k":[]},{"t":"Turner Syndrome","p":726,"k":[]},{"t":"Prader-Willi Syndrome","p":737,"k":[]},{"t":"Noonan Syndrome","p":745,"k":[]},{"t":"Osteogenesis Imperfecta","p":753,"k":[]},{"t":"Congenital Lobar Emphysema","p":761,"k":[]},{"t":"DiGeorge Syndrome","p":766,"k":[]},{"t":"Pediatric Consent and Assent","p":774,"k":[]},{"t":"Pediatric Traumatic Brain Injury","p":782,"k":[]},{"t":"Down Syndrome","p":792,"k":[]},{"t":"Pediatric Non-Operating Room Anesthesia","p":803,"k":[]},{"t":"Pediatric Obesity","p":810,"k":[]},{"t":"Pyloric Stenosis","p":818,"k":[]},{"t":"Pediatric Airway Anatomy","p":826,"k":[]},{"t":"Pediatric Ventilation: Breathing Circuits","p":833,"k":[]},{"t":"Pediatric Ventilation: Modes of Ventilation","p":842,"k":[]},{"t":"Epidermolysis Bullosa","p":852,"k":[]},{"t":"Regional Anesthesia in Children: An Overview","p":866,"k":[]},{"t":"Prematurity","p":871,"k":[]},{"t":"Congenital Heart Diseases: Associated Syndromes and Anomalies","p":879,"k":[]},{"t":"Ductus Arteriosus Dependency in Congenital Heart Disease","p":887,"k":[]},{"t":"Anterior Mediastinal Masses in Children","p":897,"k":[]},{"t":"Controversies in Pediatric Regional Anesthesia","p":904,"k":[]},{"t":"Overview of Pediatric Neuraxial Blockade","p":909,"k":[]},{"t":"Neonatal Assessment and Resuscitation","p":917,"k":[]},{"t":"Anesthesia for Pediatric Liver Transplantation","p":928,"k":[]},{"t":"Pediatric Myocarditis","p":937,"k":[]},{"t":"Spinal Anesthesia in Neonates and Infants","p":946,"k":[]},{"t":"Emergence Delirium in Children","p":953,"k":[]},{"t":"Perioperative Fluid Administration in Children","p":959,"k":[]},{"t":"Pediatric Ventilation: Physiology","p":967,"k":[]},{"t":"Pediatric Ventilation: Anesthesia Ventilators","p":971,"k":[]},{"t":"Total Anomalous Pulmonary Venous Return","p":977,"k":[]},{"t":"Congenitally Corrected Transposition of the Great Arteries","p":986,"k":[]},{"t":"Pain Assessment in Neonates","p":995,"k":[]},{"t":"Pediatric Acute Pain Management","p":1000,"k":[]},{"t":"Temperature Regulation in Pediatric Anesthesia","p":1008,"k":[]},{"t":"Pediatric Cardiomyopathy","p":1014,"k":[]},{"t":"Apnea of Prematurity and Postoperative Apnea","p":1028,"k":[]},{"t":"Anesthetic Considerations in the Care of Refugee Children","p":1036,"k":[]},{"t":"Preoperative Anxiety in Children","p":1043,"k":[]},{"t":"Pediatric Airway Evaluation","p":1052,"k":[]},{"t":"Pediatric Upper Respiratory Infection and Anesthesia","p":1060,"k":[]},{"t":"Sedation for the Pediatric Patient","p":1065,"k":[]},{"t":"Neonatal Cardiovascular Physiology","p":1073,"k":[]},{"t":"NPO Guidelines for Infants and Children","p":1079,"k":[]},{"t":"Patent Ductus Arteriosus","p":1082,"k":[]},{"t":"Pediatric Bag-Mask Ventilation","p":1089,"k":[]},{"t":"Pediatric Direct Laryngoscopy and Tracheal Intubation","p":1099,"k":[]},{"t":"Gastroschisis and Omphalocele","p":1111,"k":[]},{"t":"Caudal Anesthesia in Children","p":1119,"k":[]},{"t":"Craniosynostosis and Craniofacial Dysostosis","p":1130,"k":[]},{"t":"D-Transposition of the Great Arteries","p":1136,"k":[]},{"t":"Pediatric Obstructive Sleep Apnea","p":1146,"k":[]},{"t":"Pediatric Tonsillectomy and Adenoidectomy","p":1153,"k":[]},{"t":"Postoperative Nausea and Vomiting in Children","p":1162,"k":[]},{"t":"Epiglottitis and Croup","p":1169,"k":[]},{"t":"Ventricular Septal Defects","p":1176,"k":[]},{"t":"Treacher Collins Syndrome","p":1186,"k":[]},{"t":"Single Ventricle Physiology","p":1193,"k":[]},{"t":"Posttonsillectomy Hemorrhage","p":1203,"k":[]},{"t":"Pediatric Video Laryngoscopy","p":1209,"k":[]},{"t":"Esophageal Atresia and Tracheoesophageal Fistula","p":1215,"k":[]},{"t":"Pediatric Difficult Airway","p":1223,"k":[]},{"t":"Pediatric Flexible Endoscopic Intubation","p":1230,"k":[]},{"t":"Pediatric Tracheal Extubation","p":1244,"k":[]},{"t":"One-Lung Ventilation in Children","p":1253,"k":[]},{"t":"Optimizing Pediatric Intubation","p":1262,"k":[]},{"t":"Myelomeningocele","p":1269,"k":[]},{"t":"Mucopolysaccharidoses","p":1278,"k":[]},{"t":"Hemifacial Microsomia and Goldenhar Syndrome","p":1288,"k":[]},{"t":"Pierre Robin Sequence","p":1296,"k":[]},{"t":"Klippel Feil Syndrome","p":1304,"k":[]},{"t":"Ketogenic Dietary Therapy","p":1312,"k":[]},{"t":"CHARGE Syndrome","p":1321,"k":[]},{"t":"Airway Foreign Bodies in Children","p":1328,"k":[]},{"t":"Apgar Score","p":1335,"k":[]},{"t":"Pediatric Respiratory Physiology","p":1339,"k":[]}]},{"t":"Cardiac Anesthesia & Cardiology","p":1349,"k":[{"t":"Intra-Aortic Balloon Pump","p":1349,"k":[]},{"t":"Mitral Regurgitation Part 1: Etiology, Epidemiology, Pathophysiology, and Clinical Presentation","p":1357,"k":[]},{"t":"Mitral Regurgitation Part 2: Associated Comorbidities and Medical Management","p":1364,"k":[]},{"t":"Mitral Regurgitation Part 3: Surgical Management and Hemodynamic Considerations","p":1368,"k":[]},{"t":"Constrictive Pericarditis","p":1372,"k":[]},{"t":"Extracorporeal Membrane Oxygenation: Utilization in Trauma","p":1379,"k":[]},{"t":"Cardiac Arrest in Trauma","p":1387,"k":[]},{"t":"Implantable Cardiac Monitors","p":1398,"k":[]},{"t":"Cardiopulmonary Bypass: Components, Mechanisms of Gas Exchange, Priming Solutions, and Additives","p":1407,"k":[]},{"t":"Cardiopulmonary Bypass: Cardioplegia, Cooling, Warming, and Deep Hypothermic Circulatory Arrest","p":1419,"k":[]},{"t":"Extracorporeal Membrane Oxygenation: Anesthetic Considerations","p":1432,"k":[]},{"t":"Pulmonary Hypertension in Adults","p":1444,"k":[]},{"t":"pH Stat vs Alpha Stat","p":1453,"k":[]},{"t":"Antifibrinolytics in Cardiac Surgery","p":1460,"k":[]},{"t":"External Cardioversion and Defibrillation","p":1466,"k":[]},{"t":"Antiarrhythmic Drugs","p":1472,"k":[]},{"t":"Wolff-Parkinson-White Syndrome","p":1483,"k":[]},{"t":"Heart Failure","p":1488,"k":[]},{"t":"Ventricular Assist Devices","p":1498,"k":[]},{"t":"Heart Block","p":1515,"k":[]},{"t":"Cardiac Tamponade","p":1523,"k":[]},{"t":"Supraventricular Tachycardia","p":1532,"k":[]},{"t":"Perioperative Myocardial Infarction Risk Factors, Diagnosis, and Treatment","p":1541,"k":[]},{"t":"Atrial Fibrillation and Flutter","p":1553,"k":[]},{"t":"Coronary Artery Bypass Graft Surgery","p":1563,"k":[]},{"t":"Atrial and B-Type Natriuretic Peptides","p":1574,"k":[]},{"t":"Preoperative Management of Patients with Coronary Artery Stents","p":1582,"k":[]},{"t":"Orthotopic Heart Transplantation","p":1591,"k":[]},{"t":"Transcatheter Valve Interventions","p":1600,"k":[]},{"t":"Minimally Invasive Cardiac Surgery","p":1608,"k":[]},{"t":"Antianginal Drugs","p":1623,"k":[]},{"t":"Ascending Aortic Aneurysms","p":1635,"k":[]},{"t":"Transcutaneous Pacing","p":1646,"k":[]},{"t":"Cardiopulmonary Bypass: Anticoagulation and Antagonism","p":1653,"k":[]},{"t":"Anesthesia for Cardiac Ablation Procedures","p":1661,"k":[]},{"t":"Anesthesia for Maze Procedures","p":1666,"k":[]},{"t":"Machine Malfunction: Loss of Pipeline Oxygen and Stuck Expiratory Valve","p":1673,"k":[]},{"t":"ACLS Intraoperative Cardiac Arrest","p":1682,"k":[]},{"t":"Digoxin and Digoxin Toxicity","p":1689,"k":[]},{"t":"Cardiopulmonary Bypass: Patient Monitoring, Blood Pressure Measurement, and Myocardial Preservation","p":1695,"k":[]},{"t":"Ventricular Tachycardia and Ventricular Fibrillation","p":1703,"k":[]},{"t":"Cardiac Output Monitoring: Transesophageal Echocardiography","p":1711,"k":[]},{"t":"Cardiac Output Monitoring in Anesthesia and Critical Care","p":1716,"k":[]},{"t":"Ventricular Pressure-Volume Loop","p":1734,"k":[]},{"t":"Milrinone","p":1748,"k":[]},{"t":"Continuing vs. Stopping Cardiovascular Medications, Antiplatelet Agents, and Anticoagulants Before Noncardiac Surgery","p":1755,"k":[]},{"t":"Anesthesia for Patients with Hypertension","p":1762,"k":[]},{"t":"Preoperative Cardiac Risk Stratification and Evaluation","p":1768,"k":[]},{"t":"Nitroglycerin","p":1780,"k":[]},{"t":"Coronary Artery Anatomy and Coronary Perfusion Pressure","p":1785,"k":[]},{"t":"Mitral Stenosis: Hemodynamic Management, Comorbidities, and Treatment","p":1792,"k":[]},{"t":"Determinants of Ventricular Function","p":1797,"k":[]},{"t":"Cardiac Implantable Electronic Devices: Internal Cardioverter-Defibrillators","p":1807,"k":[]},{"t":"Cirrhotic Cardiomyopathy: Anesthetic Considerations","p":1815,"k":[]},{"t":"Acute Coronary Syndrome","p":1822,"k":[]},{"t":"Prolonged QT Intervals and Cardiac Channelopathies","p":1833,"k":[]},{"t":"Blood Pressure Physiology and Control","p":1843,"k":[]},{"t":"Cardiac Cycle and Electrocardiogram","p":1853,"k":[]},{"t":"Mitral Stenosis: Etiology, Pathophysiology, and Symptomatology","p":1863,"k":[]},{"t":"Cardiac Tumors","p":1869,"k":[]},{"t":"Transcatheter Aortic Valve Replacement","p":1878,"k":[]},{"t":"Coronary Artery Calcifications","p":1886,"k":[]},{"t":"Portopulmonary Hypertension","p":1892,"k":[]},{"t":"Aortic Cross-Clamping","p":1897,"k":[]},{"t":"Heart Sounds, Electrocardiogram, and Echocardiogram","p":1906,"k":[]},{"t":"Hypertrophic Obstructive Cardiomyopathy","p":1912,"k":[]},{"t":"Cardiac Implantable Electronic Devices: Pacemakers","p":1921,"k":[]},{"t":"Aneurysmal Subarachnoid Hemorrhage Part 1: Epidemiology, Pathophysiology, Diagnosis, Cardiac Complications","p":1927,"k":[]},{"t":"Aortic Stenosis: Etiology, Pathophysiology, and Clinical Presentation","p":1935,"k":[]},{"t":"Aortic Stenosis: Hemodynamic Management, Comorbidities, and Treatment","p":1941,"k":[]},{"t":"Organ Donation: Donation After Brain Death and Donation After Cardiac Death","p":1946,"k":[]},{"t":"Perioperative Sinus Bradycardia","p":1952,"k":[]},{"t":"Perioperative Sinus Tachycardia","p":1957,"k":[]},{"t":"Oculocardiac Reflex","p":1962,"k":[]},{"t":"Hydrocephalus and Chronic Intracranial Hypertension","p":1965,"k":[]},{"t":"Aortic Insufficiency: Etiology, Pathophysiology, and Clinical Presentation","p":1970,"k":[]},{"t":"Aortic Insufficiency: Hemodynamic Management, Medical and Surgical Management","p":1977,"k":[]},{"t":"Cardiovascular Changes with Aging","p":1981,"k":[]},{"t":"Blunt Cardiac Injuries","p":1986,"k":[]},{"t":"Pacer lead placement: ECG morphology","p":1993,"k":[]},{"t":"AV pacing: Hemodynamic effect","p":1994,"k":[]},{"t":"Cardiac arrest: Induced hypothermia","p":1996,"k":[]},{"t":"Denervated heart: exercise physiology","p":1997,"k":[]},{"t":"Mgmt: WPW","p":1999,"k":[]},{"t":"Mitral insufficiency: medical management","p":2001,"k":[]},{"t":"Tachydysrhythmias: Tx","p":2003,"k":[]},{"t":"Rx of intracranial hypertension in CHF","p":2004,"k":[]}]},{"t":"Trauma & Critical Care","p":2006,"k":[{"t":"Extremity Trauma Perioperative Considerations","p":2006,"k":[]},{"t":"Sepsis and Septic Shock","p":2013,"k":[]},{"t":"Extremity Trauma Initial Management","p":2022,"k":[]},{"t":"Blast Injuries","p":2034,"k":[]},{"t":"Rapid Infusion Devices and Cell Salvage in Trauma Resuscitation","p":2045,"k":[]},{"t":"ACLS: Bradycardia and Tachycardia","p":2062,"k":[]},{"t":"Disaster Preparedness","p":2068,"k":[]},{"t":"Geriatric Trauma","p":2083,"k":[]},{"t":"Management of Perioperative Coagulopathies","p":2092,"k":[]},{"t":"ACLS: Drugs, Defibrillators, and Monitors","p":2104,"k":[]},{"t":"Shock: Diagnosis and Management","p":2111,"k":[]},{"t":"Ultrasound in Trauma","p":2120,"k":[]},{"t":"Tranexamic Acid in Trauma","p":2128,"k":[]},{"t":"American College of Surgeons Stop the Bleed Campaign","p":2141,"k":[]},{"t":"Coma: Traumatic, Infectious, Toxic-Metabolic, Cerebrovascular Accident","p":2149,"k":[]},{"t":"Prehospital Trauma Care","p":2162,"k":[]},{"t":"ACLS Special Considerations","p":2175,"k":[]},{"t":"Basics of Mechanical Ventilation in the ICU","p":2188,"k":[]},{"t":"PALS: Initial Evaluation and Airway Management","p":2196,"k":[]},{"t":"Blunt Cerebrovascular Injury","p":2206,"k":[]},{"t":"End-Stage Liver Disease and Coagulopathy","p":2216,"k":[]},{"t":"ARDS: Diagnosis and Pathophysiology","p":2225,"k":[]},{"t":"Adult Liver Transplantation: Postoperative Critical Care Management","p":2232,"k":[]},{"t":"Steroids in the ICU","p":2241,"k":[]},{"t":"Shock: Overview and Classification","p":2249,"k":[]},{"t":"Massive Hemorrhage Protocol","p":2257,"k":[]},{"t":"Cerebral Palsy","p":2266,"k":[]},{"t":"Pain Management in Burns","p":2273,"k":[]},{"t":"Anesthesia Considerations for Burn Surgery","p":2281,"k":[]},{"t":"Drowning","p":2291,"k":[]},{"t":"Traumatic Brain Injury","p":2296,"k":[]},{"t":"Cervical Spine Injuries","p":2303,"k":[]},{"t":"Aneurysmal Subarachnoid Hemorrhage Part 2: Management and Anesthetic Considerations","p":2314,"k":[]},{"t":"Intraosseous Access","p":2326,"k":[]},{"t":"Fat Embolism","p":2333,"k":[]},{"t":"Hemorrhagic Shock in Trauma","p":2342,"k":[]},{"t":"Rib Fractures: Pain Management","p":2349,"k":[]},{"t":"Anesthesia for Thoracic Trauma","p":2355,"k":[]},{"t":"Trauma-Induced Coagulopathy","p":2362,"k":[]},{"t":"Resuscitative Endovascular Balloon Occlusion of the Aorta","p":2368,"k":[]},{"t":"Regional Anesthesia in Trauma","p":2375,"k":[]},{"t":"Ocular Trauma","p":2383,"k":[]},{"t":"Maxillofacial Trauma and Neck Injuries","p":2389,"k":[]},{"t":"Anesthesia for Abdominal Trauma","p":2398,"k":[]},{"t":"Burn Injuries: Initial Evaluation and Management","p":2407,"k":[]},{"t":"Difficult Airway Management in Trauma Patients","p":2418,"k":[]},{"t":"Initial Evaluation of Trauma Patients","p":2424,"k":[]},{"t":"Postoperative SIRS/sepsis: Dx","p":2430,"k":[]},{"t":"Statins in Sepsis","p":2431,"k":[]}]},{"t":"Neuroanesthesia & Neurology","p":2433,"k":[{"t":"ASA Closed Claims: Brain Injury","p":2433,"k":[]},{"t":"Autonomic Nervous System","p":2439,"k":[]},{"t":"Common Neurointerventional Procedures","p":2450,"k":[]},{"t":"Neuroprotection from Hypoxia, Ischemia, and Glucose Derangements","p":2457,"k":[]},{"t":"Amyotrophic Lateral Sclerosis","p":2467,"k":[]},{"t":"Cerebral Oximetry and Near Infrared Spectroscopy","p":2474,"k":[]},{"t":"Venous Air Embolism","p":2484,"k":[]},{"t":"Spasticity Management","p":2492,"k":[]},{"t":"Anesthetic Considerations for Deep Brain Stimulation","p":2498,"k":[]},{"t":"Neuroprotection Through Hypothermia and Anesthetics","p":2506,"k":[]},{"t":"Anesthesia for Awake Craniotomy","p":2515,"k":[]},{"t":"Pons Injury","p":2523,"k":[]},{"t":"Awake Spine Surgery","p":2536,"k":[]},{"t":"Sweat Gland Innervation","p":2544,"k":[]},{"t":"Neuronal Structure and Function","p":2551,"k":[]},{"t":"Moyamoya Disease","p":2563,"k":[]},{"t":"Effect of Medications on Cerebral Blood Flow","p":2568,"k":[]},{"t":"Intraoperative Seizures","p":2574,"k":[]},{"t":"Seizure Disorder: Perioperative Considerations","p":2582,"k":[]},{"t":"Status Epilepticus","p":2589,"k":[]},{"t":"Seizure Disorder: Overview","p":2594,"k":[]},{"t":"Anesthesia for Neurointerventional Procedures","p":2598,"k":[]},{"t":"Brainstem Manipulation During Surgery","p":2605,"k":[]},{"t":"Ventriculostomy and Spinal Fluid Drainage","p":2612,"k":[]},{"t":"EEG Monitoring and Anesthesia","p":2620,"k":[]},{"t":"EEG: Basic Principles and Overview","p":2630,"k":[]},{"t":"Postdural Puncture Headache","p":2638,"k":[]},{"t":"Chiari Malformations","p":2649,"k":[]},{"t":"Autonomic Dysreflexia","p":2656,"k":[]},{"t":"Mitochondrial Encephalomyopathy with Lactic Acidosis and Stroke-Like Episodes Syndrome","p":2661,"k":[]},{"t":"Neurofibromatosis","p":2669,"k":[]},{"t":"Syndrome of Inappropriate Antidiuretic Hormone Secretion and Cerebral Salt-Wasting Syndrome","p":2678,"k":[]},{"t":"Guillain-Barr\u00e9 Syndrome","p":2687,"k":[]},{"t":"Vein of Galen Malformation","p":2695,"k":[]},{"t":"Perioperative Brain Health: Anesthesia Neurotoxicity","p":2704,"k":[]},{"t":"Preparation and Preoperative Considerations for Neurodiverse Patients","p":2713,"k":[]},{"t":"Myasthenia Gravis","p":2722,"k":[]},{"t":"Brain Health and Postoperative Cognitive Dysfunction","p":2731,"k":[]},{"t":"Neuropathic Pain: Treatment","p":2737,"k":[]},{"t":"Neuropathic Pain: Etiology, Pathophysiology, and Diagnosis","p":2744,"k":[]},{"t":"Spinal Cord Stimulation","p":2752,"k":[]},{"t":"Elevated Intracranial Pressures","p":2762,"k":[]},{"t":"Multiple Sclerosis","p":2770,"k":[]},{"t":"Spinal Cord Injury","p":2776,"k":[]},{"t":"Chronic Subdural Hematoma","p":2788,"k":[]},{"t":"Acute Ischemic Stroke: Acute Evaluation and Treatment, Hemodynamic Goals, and Intraoperative Management","p":2793,"k":[]},{"t":"Acute Ischemic Stroke: Pathophysiology, Cerebrovascular Anatomy, and Stroke Syndromes","p":2804,"k":[]},{"t":"Blood-Brain Barrier","p":2814,"k":[]},{"t":"Cerebral Arteriovenous Malformations","p":2820,"k":[]},{"t":"Acute Subdural Hematoma","p":2826,"k":[]},{"t":"Spinal Cord Anatomy and Blood Supply","p":2834,"k":[]},{"t":"Spine Surgery: Special Considerations","p":2841,"k":[]},{"t":"Postoperative Visual Loss","p":2848,"k":[]},{"t":"Evoked Potentials: Alarm Criteria, Differential Diagnosis, and Recommendations","p":2853,"k":[]},{"t":"Evoked Potentials: Modalities and Anesthetic Effects","p":2861,"k":[]},{"t":"Carotid Stenosis","p":2870,"k":[]},{"t":"Electroconvulsive Therapy Anesthetic Considerations","p":2877,"k":[]},{"t":"Electroconvulsive Therapy Procedure","p":2883,"k":[]},{"t":"Cerebral Autoregulation","p":2889,"k":[]},{"t":"Cerebral Vasospasm","p":2894,"k":[]},{"t":"Brain Death or Death by Neurologic Criteria","p":2900,"k":[]},{"t":"Sympathetic nervous system: Ganglia","p":2907,"k":[]},{"t":"Local anesthetic: Transient neurologic symptoms","p":2908,"k":[]},{"t":"Air embolism: treatment","p":2910,"k":[]},{"t":"L-spine: Radiologic anatomy","p":2911,"k":[]}]},{"t":"Regional Anesthesia & Acute Pain","p":2912,"k":[{"t":"Nerve Stimulation in Peripheral Nerve Blocks","p":2912,"k":[]},{"t":"Local Anesthetics: Onset, Duration of Action, and Termination of Action","p":2920,"k":[]},{"t":"Local Anesthetic: Mechanism of Action and Prolongation","p":2928,"k":[]},{"t":"Pudendal Nerve Blocks","p":2935,"k":[]},{"t":"Ultrasound-Guided Regional Anesthesia: Principles of Needle-Tip Tracking and Emerging AI Applications","p":2944,"k":[]},{"t":"Lumbar Sympathetic Block","p":2952,"k":[]},{"t":"Regional Anesthesia: Bony Landmarks","p":2960,"k":[]},{"t":"Saphenous Nerve Damage","p":2975,"k":[]},{"t":"Ilioinguinal and Iliohypogastric Nerve Blocks","p":2985,"k":[]},{"t":"Ankle Block","p":2994,"k":[]},{"t":"Peripheral Nerve Injury from Regional Anesthesia","p":3010,"k":[]},{"t":"The Brachial Plexus: Anatomy and Ultrasound-Guided Nerve Blocks","p":3019,"k":[]},{"t":"Regional Anesthesia for Ophthalmic Surgery","p":3039,"k":[]},{"t":"Eutectic Mixture of Local Anesthetic","p":3051,"k":[]},{"t":"Adductor Canal Block","p":3057,"k":[]},{"t":"Interscalene Block","p":3065,"k":[]},{"t":"Multimodal Analgesia","p":3071,"k":[]},{"t":"Stellate Ganglion Block","p":3079,"k":[]},{"t":"Intravenous Regional Anesthesia (Bier Block)","p":3087,"k":[]},{"t":"Celiac Plexus Block","p":3092,"k":[]},{"t":"Total Knee Arthroplasty: Regional Anesthesia Techniques","p":3099,"k":[]},{"t":"Spinal Anesthesia in Adults: Pharmacology, Technique, and Side Effects","p":3107,"k":[]},{"t":"Spinal Anesthesia in Adults: Anatomy, Indications, and Physiological Effects","p":3114,"k":[]},{"t":"Epidural and Combined Spinal-Epidural: Pharmacology, Technique, and Side Effects","p":3119,"k":[]},{"t":"Epidural and Combined Spinal-Epidural: Anatomy, Indications, and Physiological Effects","p":3127,"k":[]},{"t":"Transcutaneous Electrical Nerve Stimulation","p":3134,"k":[]},{"t":"Neuraxial Opioids","p":3139,"k":[]},{"t":"Transversus Abdominal Plane Block","p":3146,"k":[]},{"t":"Epidural Adjuvants: Clonidine and Dexmedetomidine","p":3157,"k":[]},{"t":"Axillary Block","p":3162,"k":[]},{"t":"Regional Anesthesia in Patients Receiving Antithrombotic or Thrombolytic Therapy: Part 1","p":3172,"k":[]},{"t":"Regional Anesthesia in Patients Receiving Antithrombotic or Thrombolytic Therapy: Part 2","p":3178,"k":[]},{"t":"Patient-Controlled Analgesia","p":3186,"k":[]},{"t":"Differential Spinal Blockade","p":3192,"k":[]},{"t":"Local Anesthetic Systemic Toxicity","p":3196,"k":[]},{"t":"Lat fem cut n: Ext landmarks","p":3204,"k":[]},{"t":"Obturator nerve: anatomy","p":3205,"k":[]},{"t":"Phrenic N stim: Side effects","p":3206,"k":[]},{"t":"Nerve block: stimulation current vs. distance","p":3208,"k":[]},{"t":"Lower extremity nerves: Sensory distribution","p":3210,"k":[]},{"t":"Spinal microcatheters","p":3211,"k":[]},{"t":"Anesthetic absorption: regional anesthetic techniques","p":3212,"k":[]}]},{"t":"Chronic Pain Medicine","p":3214,"k":[{"t":"Lumbar Spinal Stenosis","p":3214,"k":[]},{"t":"Facet Joint Syndrome","p":3222,"k":[]},{"t":"Visceral Cancer Pain","p":3230,"k":[]},{"t":"Basics of Palliative Care","p":3236,"k":[]},{"t":"Complex Regional Pain Syndrome","p":3244,"k":[]},{"t":"Discogenic Pain: Radiculopathy vs Referred Pain","p":3252,"k":[]},{"t":"Lumbosacral Radiculopathy","p":3258,"k":[]},{"t":"Phantom Limb Pain","p":3269,"k":[]},{"t":"Low Back Pain: Etiologies","p":3277,"k":[]},{"t":"Injectable Corticosteroids in Pain Management","p":3283,"k":[]},{"t":"Complementary and Alternative Pain Management, Part 2","p":3289,"k":[]},{"t":"Trigeminal Neuralgia","p":3294,"k":[]},{"t":"Types of Pain","p":3299,"k":[]},{"t":"Ketamine for Acute and Chronic Pain Management","p":3304,"k":[]},{"t":"Herpes Zoster and Postherpetic Neuralgia","p":3309,"k":[]},{"t":"Opioid Rotation and Equianalgesic Dosing","p":3315,"k":[]},{"t":"Myofascial Pain Syndrome and Trigger Point Injections","p":3319,"k":[]},{"t":"Chronic Pain: Definition and Biopsychosocial Model of Pain","p":3327,"k":[]},{"t":"Fibromyalgia","p":3332,"k":[]},{"t":"Botulinum Toxin: Mechanism of Action and Clinical Use","p":3338,"k":[]},{"t":"Cancer Pain: WHO Analgesic Ladder","p":3343,"k":[]},{"t":"Chronic Pain: Methadone","p":3348,"k":[]},{"t":"Complementary and Alternative Pain Management, Part 1","p":3354,"k":[]}]},{"t":"Airway Management","p":3359,"k":[{"t":"Prediction and Identification of a Difficult Airway in Adults","p":3359,"k":[]},{"t":"Hemodynamics of Laryngoscopy","p":3366,"k":[]},{"t":"Supraglottic Airway Devices","p":3373,"k":[]},{"t":"Tracheostomy Basics","p":3383,"k":[]},{"t":"Tracheostomy Emergency Management","p":3389,"k":[]},{"t":"Difficult Mask Ventilation","p":3398,"k":[]},{"t":"Complications of Airway Management","p":3406,"k":[]},{"t":"Jet Ventilation","p":3416,"k":[]},{"t":"Awake Fiberoptic Intubation","p":3424,"k":[]},{"t":"Pharyngeal Anatomy: Innervation, Reflexes, and Clinical Considerations","p":3437,"k":[]},{"t":"Intubation in the Critically Ill: Airway Management in Patients with a Physiologically Difficult Airway","p":3443,"k":[]},{"t":"Rapid Sequence Induction and Cricoid Pressure","p":3451,"k":[]},{"t":"Laryngeal Anatomy: Muscles and Innervation","p":3461,"k":[]},{"t":"Airway Response Teams","p":3472,"k":[]},{"t":"Postextubation Stridor","p":3479,"k":[]},{"t":"Laryngospasm","p":3484,"k":[]},{"t":"Embryology of the Airways and Lungs","p":3490,"k":[]},{"t":"Peak vs. plateau airway pressure","p":3494,"k":[]},{"t":"Mgmt difficult airway: Obese pt","p":3495,"k":[]},{"t":"Airway assessment: Coexisting disease","p":3498,"k":[]}]},{"t":"Pharmacology & Anesthetic Agents","p":3501,"k":[{"t":"Context-Sensitive Half-Time and Anesthetic Implications","p":3501,"k":[]},{"t":"Tramadol","p":3507,"k":[]},{"t":"Atropine and Glycopyrrolate","p":3513,"k":[]},{"t":"MAO Inhibitors: Anesthetic Interactions","p":3519,"k":[]},{"t":"Naloxone","p":3523,"k":[]},{"t":"Baclofen","p":3530,"k":[]},{"t":"HIV Therapy: Anesthetic Interactions","p":3538,"k":[]},{"t":"Remimazolam","p":3543,"k":[]},{"t":"Tricyclic Antidepressant Overdose","p":3552,"k":[]},{"t":"SGLT-2 Inhibitors","p":3560,"k":[]},{"t":"H2 Blockers","p":3566,"k":[]},{"t":"Lithium: Anesthetic Considerations","p":3573,"k":[]},{"t":"Calcium Channel Blockers","p":3582,"k":[]},{"t":"Donepezil: Anesthetic Considerations","p":3593,"k":[]},{"t":"Selective Serotonin Reuptake Inhibitors: Perioperative Considerations","p":3604,"k":[]},{"t":"Perioperative Antibiotic Prophylaxis, Beta-Lactam Allergies and Cross Reactivity","p":3612,"k":[]},{"t":"Phosphodiesterase Type III Inhibitors","p":3621,"k":[]},{"t":"Pharmacokinetic Principles","p":3628,"k":[]},{"t":"Angiotensin Receptor Blockers","p":3635,"k":[]},{"t":"Anesthesia and Chemotherapeutic Agents","p":3645,"k":[]},{"t":"Salicylate (Aspirin) Toxicity","p":3656,"k":[]},{"t":"Epigenetic Regulation of Anesthesia and Pain","p":3663,"k":[]},{"t":"Amiodarone","p":3673,"k":[]},{"t":"Buprenorphine","p":3681,"k":[]},{"t":"Halothane","p":3687,"k":[]},{"t":"Vasopressors and Inotropes: Overview and Selection of Agents","p":3694,"k":[]},{"t":"Hydralazine","p":3705,"k":[]},{"t":"Pharmacogenetics of Anesthetic Agents","p":3710,"k":[]},{"t":"Epinephrine and Norepinephrine","p":3721,"k":[]},{"t":"Angiotensin-Converting Enzyme Inhibitors","p":3728,"k":[]},{"t":"Beta Blockers","p":3736,"k":[]},{"t":"Vasopressin","p":3742,"k":[]},{"t":"Alpha Blockers","p":3750,"k":[]},{"t":"Acetazolamide","p":3757,"k":[]},{"t":"Pharmacogenetics of Analgesics","p":3764,"k":[]},{"t":"Herbal Supplements and Anesthesia","p":3776,"k":[]},{"t":"Metoclopramide","p":3784,"k":[]},{"t":"Anticoagulants","p":3793,"k":[]},{"t":"Subacute Bacterial Endocarditis Prophylaxis","p":3804,"k":[]},{"t":"Opioid-Related Side Effects","p":3814,"k":[]},{"t":"Antiplatelet Agents","p":3821,"k":[]},{"t":"Utility of Magnesium in Anesthesia","p":3830,"k":[]},{"t":"Renin-Angiotensin-Aldosterone System","p":3838,"k":[]},{"t":"Opioid-Induced Ventilatory Impairment","p":3844,"k":[]},{"t":"Heparin Resistance","p":3851,"k":[]},{"t":"Drug Shortages","p":3859,"k":[]},{"t":"Drug Interactions","p":3865,"k":[]},{"t":"Heparin-Induced Thrombocytopenia and Thrombosis","p":3871,"k":[]},{"t":"Pseudocholinesterase Deficiency","p":3878,"k":[]},{"t":"Nitrous Oxide","p":3884,"k":[]},{"t":"Diuretics","p":3891,"k":[]},{"t":"Succinylcholine","p":3900,"k":[]},{"t":"Dexmedetomidine","p":3907,"k":[]},{"t":"Benzodiazepines","p":3914,"k":[]},{"t":"Opioids: Basics","p":3921,"k":[]},{"t":"Neuromuscular Blockade: Miscellaneous Topics","p":3928,"k":[]},{"t":"Nondepolarizing Neuromuscular Blocking Agents","p":3934,"k":[]},{"t":"Meperidine","p":3941,"k":[]},{"t":"Transdermal Fentanyl","p":3946,"k":[]},{"t":"Environmental Impact of Propofol","p":3951,"k":[]},{"t":"Thiopental","p":3954,"k":[]},{"t":"Propofol","p":3959,"k":[]},{"t":"Nonsteroidal Anti-inflammatory Drugs","p":3967,"k":[]},{"t":"Sodium Nitroprusside","p":3972,"k":[]},{"t":"Environmental Impact of Nitrous Oxide","p":3978,"k":[]},{"t":"Etomidate","p":3983,"k":[]},{"t":"Acetaminophen","p":3987,"k":[]},{"t":"Neuromuscular Blockade: Effect of Drugs and Medical Conditions","p":3995,"k":[]},{"t":"Ketamine","p":4002,"k":[]},{"t":"Inhaled Anesthetics in Clinical Use","p":4008,"k":[]},{"t":"Neuromuscular Blockade: Basics","p":4016,"k":[]},{"t":"Retinoblastoma: Ophthalmic Artery Chemotherapy","p":4022,"k":[]},{"t":"Monitoring Depth of Neuromuscular Blockade","p":4028,"k":[]},{"t":"Reversal of Neuromuscular Blockade: Neostigmine","p":4039,"k":[]},{"t":"Reversal of Neuromuscular Blockade: Sugammadex","p":4045,"k":[]},{"t":"Inhaled Anesthetic Agents: Mechanism of Action, Uptake, and Distribution","p":4052,"k":[]},{"t":"Inhaled Anesthetic Agents: Pharmacodynamics","p":4063,"k":[]},{"t":"Succinylcholine","p":4069,"k":[]},{"t":"Anesthetic Drugs Affecting Lower Esophageal Sphincter Tone","p":4076,"k":[]},{"t":"Pharmacological Changes with Aging: Opioids and Neuromuscular Blocking Agents","p":4079,"k":[]},{"t":"Hepatic Drug Metabolism and Cytochrome P450","p":4085,"k":[]},{"t":"Antifibrinolytics","p":4090,"k":[]},{"t":"Morphine: Metabolites","p":4098,"k":[]},{"t":"Opioids: Lung first pass","p":4099,"k":[]},{"t":"Nalbuphine: Plateau effect mechanisms","p":4100,"k":[]},{"t":"Opioid Reversal","p":4101,"k":[]},{"t":"ABG: Opioid effect","p":4103,"k":[]}]},{"t":"Endocrine & Metabolic","p":4104,"k":[{"t":"Hormonal Stress Response","p":4104,"k":[]},{"t":"Acromegaly","p":4113,"k":[]},{"t":"Diabetes Insipidus","p":4123,"k":[]},{"t":"Diabetic Ketoacidosis","p":4129,"k":[]},{"t":"Panhypopituitarism","p":4138,"k":[]},{"t":"Diabetes Mellitus: Classification, Pathophysiology, Complications, and Management","p":4147,"k":[]},{"t":"Perioperative Management of Patients With Type 2 Diabetes Mellitus","p":4155,"k":[]},{"t":"Hyperthyroidism","p":4162,"k":[]},{"t":"Hypothyroidism","p":4170,"k":[]},{"t":"Anesthesia for Thyroidectomy","p":4181,"k":[]},{"t":"Pheochromocytoma","p":4190,"k":[]},{"t":"Adrenal Insufficiency and Perioperative Corticosteroids","p":4201,"k":[]},{"t":"Hyperparathyroidism and Parathyroidectomy","p":4211,"k":[]},{"t":"Glucagon-Like Peptide 1 Receptor Agonists and Aspiration Risk","p":4220,"k":[]},{"t":"Glucose Homeostasis and Insulin Therapy","p":4227,"k":[]},{"t":"Perioperative Management of Patients with Type 1 Diabetes Mellitus","p":4236,"k":[]},{"t":"Porphyrias: Anesthetic Considerations","p":4247,"k":[]},{"t":"Carcinoid Syndrome","p":4251,"k":[]},{"t":"Anesthesia for Pituitary Surgery","p":4261,"k":[]},{"t":"Protein synthesis, stress induced","p":4269,"k":[]},{"t":"Hypoglycemia: Glucagon","p":4270,"k":[]}]},{"t":"Renal, Fluid, Electrolyte & Acid-Base","p":4272,"k":[{"t":"Arterial Blood Gas Analysis","p":4272,"k":[]},{"t":"Metabolic Acidosis","p":4278,"k":[]},{"t":"Metabolic Alkalosis and Mixed Acid-Base Disorders","p":4292,"k":[]},{"t":"Respiratory Acidosis and Alkalosis","p":4302,"k":[]},{"t":"Hyperkalemic Periodic Paralysis","p":4310,"k":[]},{"t":"Body Fluid Compartments","p":4315,"k":[]},{"t":"Renal Replacement Therapy: Anesthetic Considerations","p":4325,"k":[]},{"t":"Awake Acute Blood Loss: Acid-Base Disorders","p":4335,"k":[]},{"t":"Acid-Base Buffer Systems","p":4342,"k":[]},{"t":"Normal Acid-Base Balance","p":4353,"k":[]},{"t":"Hypophosphatemia","p":4362,"k":[]},{"t":"Anesthesia for Patients with Altered Kidney Function","p":4368,"k":[]},{"t":"Hypokalemic Periodic Paralysis","p":4381,"k":[]},{"t":"Acute Kidney Injury","p":4386,"k":[]},{"t":"Assessment of Renal Function","p":4393,"k":[]},{"t":"Renal Anatomy and Physiology","p":4406,"k":[]},{"t":"Hypocalcemia","p":4418,"k":[]},{"t":"Hypercalcemia","p":4425,"k":[]},{"t":"Crystalloids and Colloids","p":4434,"k":[]},{"t":"Hepatorenal Syndrome","p":4443,"k":[]},{"t":"Hyponatermia and Transurethral Resection of Prostate Syndrome","p":4449,"k":[]},{"t":"Hypokalemia","p":4457,"k":[]},{"t":"Oliguria in the Perioperative Setting","p":4463,"k":[]},{"t":"Hyperkalemia","p":4471,"k":[]},{"t":"Glycocalyx layer: Function","p":4479,"k":[]},{"t":"Respiratory alkalosis: renal compensation","p":4481,"k":[]},{"t":"Albumin: Na+ concentration","p":4482,"k":[]}]},{"t":"Hepatic, GI & Transplant","p":4483,"k":[{"t":"Anesthesia Care of the Organ Donor","p":4483,"k":[]},{"t":"Pain Management in Liver Disease","p":4489,"k":[]},{"t":"Liver Chemistry and Function Tests","p":4497,"k":[]},{"t":"Graft Allocation and Recipient Selection for Liver Transplantation","p":4503,"k":[]},{"t":"Hepatic Encephalopathy","p":4511,"k":[]},{"t":"Postreperfusion Syndrome","p":4518,"k":[]},{"t":"Acute Liver Failure","p":4523,"k":[]},{"t":"Liver Disease Scoring Systems","p":4530,"k":[]},{"t":"Living Donor Liver Transplantation","p":4535,"k":[]},{"t":"Anesthesia for Patients with Liver Disease","p":4542,"k":[]},{"t":"Chronic Liver Disease and Cirrhosis","p":4550,"k":[]},{"t":"Peritonitis","p":4559,"k":[]},{"t":"Allograft Function and Early Allograft Dysfunction Following Liver Transplantation","p":4563,"k":[]},{"t":"Adult Liver Transplantation: Anesthetic Considerations","p":4569,"k":[]},{"t":"Adult Liver Transplantation: Surgical Considerations","p":4578,"k":[]},{"t":"Abdominal Compartment Syndrome","p":4585,"k":[]},{"t":"Hepatic Blood Supply and Regulation of Hepatic Blood Flow","p":4589,"k":[]},{"t":"Hepatopulmonary Syndrome","p":4596,"k":[]},{"t":"Venovenous Bypass During Liver Transplantation","p":4601,"k":[]},{"t":"Postoperative Liver Dysfunction","p":4607,"k":[]},{"t":"Hepatic Anatomy","p":4612,"k":[]},{"t":"Gastric Point-of-Care Ultrasound","p":4618,"k":[]},{"t":"Pulmonary Function Tests","p":4627,"k":[]}]},{"t":"Hematology, Transfusion & Coagulation","p":4638,"k":[{"t":"Management of Patients Who Decline Blood Transfusions","p":4638,"k":[]},{"t":"Factor Concentrates","p":4644,"k":[]},{"t":"Physiologic Response to Anemia","p":4651,"k":[]},{"t":"Perioperative Patient Blood Management","p":4655,"k":[]},{"t":"Topical Hemostatic Agents","p":4665,"k":[]},{"t":"Hemophilia","p":4673,"k":[]},{"t":"ABCs of Blood Transfusions","p":4682,"k":[]},{"t":"Protamine Reactions","p":4690,"k":[]},{"t":"Platelets","p":4695,"k":[]},{"t":"Thalassemia","p":4703,"k":[]},{"t":"Sickle Cell Disease: Perioperative Management","p":4711,"k":[]},{"t":"Sickle Cell Disease: Variants, Pathophysiology, and Complications","p":4724,"k":[]},{"t":"Fresh Frozen Plasma","p":4737,"k":[]},{"t":"Viscoelastic Tests","p":4743,"k":[]},{"t":"Factor V Leiden Disease","p":4752,"k":[]},{"t":"Disseminated Intravascular Coagulation","p":4758,"k":[]},{"t":"Traditional Tests of Coagulation and Fibrinolysis","p":4768,"k":[]},{"t":"Cryoprecipitate","p":4776,"k":[]},{"t":"von Willebrand Disease","p":4781,"k":[]},{"t":"Blood Transfusion Complications","p":4789,"k":[]},{"t":"Blood Transfusion Reactions, TRALI, and TACO","p":4796,"k":[]},{"t":"Immune Thrombocytopenia","p":4806,"k":[]},{"t":"Blood Product Modifications","p":4815,"k":[]},{"t":"Coagulation Pathway","p":4823,"k":[]},{"t":"Whole Blood Transfusions","p":4832,"k":[]},{"t":"Perioperative Anemia","p":4838,"k":[]},{"t":"Maximum Allowable Blood Loss","p":4845,"k":[]},{"t":"Isovolemic hemodilution compensation","p":4850,"k":[]}]},{"t":"Statistics & Research Methods","p":4851,"k":[{"t":"Tests of Proportions","p":4851,"k":[]},{"t":"Bland-Altman Plots","p":4855,"k":[]},{"t":"Data Types in Clinical Research","p":4860,"k":[]},{"t":"Kaplan-Meier Curves","p":4863,"k":[]},{"t":"Validity in Clinical Research","p":4869,"k":[]},{"t":"Measures of Central Tendency","p":4872,"k":[]},{"t":"Measures of Dispersion","p":4879,"k":[]},{"t":"Chi-Square Test","p":4885,"k":[]},{"t":"T-Test Statistical Analysis","p":4890,"k":[]},{"t":"Relative Risk, Odds Ratios, Absolute Risk Reduction, and Attributable Risk","p":4895,"k":[]},{"t":"Type I and Type II Errors","p":4903,"k":[]},{"t":"Understanding Bias in Research","p":4911,"k":[]},{"t":"Diagnostic Accuracy and Prediction","p":4918,"k":[]},{"t":"Analysis of Variance","p":4925,"k":[]},{"t":"Study Design: Interventional Studies","p":4932,"k":[]},{"t":"Study Design: Analysis of Published Results","p":4939,"k":[]},{"t":"Observational Studies","p":4945,"k":[]},{"t":"Power Analysis","p":4953,"k":[]},{"t":"Bland-Altman Plots","p":4959,"k":[]}]},{"t":"Quality, Safety, Ethics & Professionalism","p":4964,"k":[{"t":"HIPAA Privacy Rules and Their Key Exclusions","p":4964,"k":[]},{"t":"DNR in Anesthesia","p":4971,"k":[]},{"t":"Physician Licensure, Board Certification and the National Practitioner Data Bank","p":4977,"k":[]},{"t":"MRSA Infections","p":4991,"k":[]},{"t":"Legally Privileged Communication","p":5000,"k":[]},{"t":"Perioperative Culture of Safety","p":5004,"k":[]},{"t":"Radiation Safety for the Anesthesia Provider","p":5012,"k":[]},{"t":"Needle Stick Injuries: Prevention and Management","p":5021,"k":[]},{"t":"Infections from Needle Stick Injuries","p":5031,"k":[]},{"t":"Sentinel Events","p":5035,"k":[]},{"t":"Occupational Health","p":5044,"k":[]},{"t":"Perioperative Infection Prevention","p":5050,"k":[]},{"t":"Fatigue Among Anesthesia Providers","p":5059,"k":[]},{"t":"Burnout and Wellness","p":5066,"k":[]},{"t":"Global Burden of Surgical Disease","p":5075,"k":[]},{"t":"Provider and Patient Safety in Non-Operating Room Anesthesia Locations","p":5082,"k":[]},{"t":"Perioperative Handovers","p":5089,"k":[]},{"t":"Teamwork and Communication","p":5097,"k":[]},{"t":"Safety II","p":5104,"k":[]},{"t":"Clinical Alarms and Alarm Fatigue","p":5111,"k":[]},{"t":"Alcohol Abuse","p":5117,"k":[]},{"t":"Process Improvement","p":5129,"k":[]},{"t":"Resilience Engineering in Healthcare","p":5137,"k":[]},{"t":"Perioperative Medication Errors","p":5143,"k":[]},{"t":"Root Cause Analysis","p":5151,"k":[]},{"t":"Barriers to Quality Improvement","p":5159,"k":[]},{"t":"Distractions in the Operating Room","p":5166,"k":[]},{"t":"Quality Improvement Methodology","p":5172,"k":[]},{"t":"COVID-19","p":5180,"k":[]},{"t":"Failure Mode Effects Analysis","p":5189,"k":[]},{"t":"Lean Six Sigma","p":5194,"k":[]},{"t":"Perioperative Infection Risks","p":5200,"k":[]},{"t":"Magnetic Resonance Imaging Safety: Advanced","p":5209,"k":[]},{"t":"Legal Implications of Medical Errors","p":5216,"k":[]},{"t":"Perioperative Drug Safety","p":5222,"k":[]},{"t":"Cognitive Aids","p":5230,"k":[]},{"t":"Catheter-Related Bloodstream Infections","p":5238,"k":[]},{"t":"Magnetic Resonance Imaging Safety","p":5246,"k":[]},{"t":"Peripheral Nerve Injuries from Positioning","p":5253,"k":[]},{"t":"Geriatric Anesthesia: Definitions, Demographics, Frailty, Morbidity and Mortality, and Informed Consent","p":5262,"k":[]},{"t":"Patient Positioning: Physiologic Effects","p":5268,"k":[]},{"t":"Cigarette Smoking and Anesthesia","p":5277,"k":[]},{"t":"Substance Use Disorder Among Anesthesia Providers","p":5287,"k":[]},{"t":"Surgical Fires","p":5293,"k":[]},{"t":"Cognitive Errors in Anesthesiology","p":5300,"k":[]},{"t":"Electrical Safety in the Operating Room","p":5306,"k":[]},{"t":"AIMS: EMR","p":5312,"k":[]}]},{"t":"Perioperative Medicine & Preop Evaluation","p":5313,"k":[{"t":"Operating Room Costs: Labor vs. Materials","p":5313,"k":[]},{"t":"Enhanced Recovery After Surgery: Protocol and Goal-Directed Fluid Therapy","p":5322,"k":[]},{"t":"Obesity: Pulmonary Manifestations","p":5331,"k":[]},{"t":"Preoperative Laboratory Testing","p":5337,"k":[]},{"t":"ASA Standards for Basic Anesthetic Monitoring","p":5346,"k":[]},{"t":"PACU Discharge Criteria","p":5349,"k":[]},{"t":"Nutrition Overview","p":5356,"k":[]},{"t":"Perioperative Management of Total Parenteral Nutrition","p":5362,"k":[]},{"t":"Interstitial Lung Disease: Preoperative Evaluation and Anesthesia Considerations","p":5369,"k":[]},{"t":"ASA Physical Status Classification","p":5381,"k":[]},{"t":"The Joint Commission: Sedation and Anesthesia Assessments","p":5389,"k":[]},{"t":"Obstructive Sleep Apnea: Preoperative Screening Tools and Testing","p":5393,"k":[]},{"t":"Postoperative Nausea and Vomiting in Adults","p":5399,"k":[]},{"t":"Perioperative Care of the Patient with Obesity","p":5408,"k":[]},{"t":"Transgender and Gender-Diverse Patients: Anesthetic Considerations","p":5415,"k":[]}]},{"t":"Geriatric Anesthesia","p":5424,"k":[{"t":"CNS Changes with Aging","p":5424,"k":[]},{"t":"Pulmonary Changes with Aging","p":5430,"k":[]},{"t":"Pharmacological Changes with Aging: Inhalational and Intravenous Anesthetics","p":5433,"k":[]},{"t":"Postoperative Delirium in Aging Patients","p":5439,"k":[]}]},{"t":"Ambulatory, Office-Based & Non-OR Anesthesia","p":5446,"k":[{"t":"Office-Based Anesthesia","p":5446,"k":[]},{"t":"Ambulatory Anesthesia","p":5455,"k":[]},{"t":"Anesthesia in Interventional Radiology","p":5462,"k":[]},{"t":"Lithotripsy","p":5473,"k":[]},{"t":"Anesthesia for Laser Surgery","p":5478,"k":[]},{"t":"Anesthesia for Gastrointestinal Endoscopy","p":5484,"k":[]},{"t":"Monitored Anesthesia Care","p":5492,"k":[]},{"t":"Amb Surg: Discharge delays","p":5499,"k":[]}]},{"t":"Sustainability & Environmental Impact","p":5500,"k":[{"t":"Environmental Impact of Desflurane","p":5500,"k":[]},{"t":"Sustainable Healthcare: An Overview","p":5504,"k":[]},{"t":"Green Meetings","p":5510,"k":[]},{"t":"Anesthesia-Related Waste Streams","p":5515,"k":[]},{"t":"Economics of Sustainability in Anesthesia","p":5521,"k":[]},{"t":"Recycling in the Operating Room","p":5526,"k":[]},{"t":"Life Cycle Analysis in Anesthesiology","p":5532,"k":[]}]},{"t":"Monitoring, Equipment & Technology","p":5538,"k":[{"t":"Vaporizers and Waste Gas Evacuation","p":5538,"k":[]},{"t":"Carbon Dioxide Absorbers","p":5549,"k":[]},{"t":"Anesthesia Machines: An Overview","p":5558,"k":[]},{"t":"Capnography","p":5567,"k":[]},{"t":"Clark Electrode","p":5584,"k":[]},{"t":"Doppler Ultrasound Principles","p":5589,"k":[]},{"t":"Arterial Line Complications","p":5598,"k":[]},{"t":"Medical Gas Systems: Tanks and Pipelines","p":5604,"k":[]},{"t":"Arterial Blood Pressure Monitoring","p":5611,"k":[]},{"t":"Pulse Oximetry","p":5624,"k":[]},{"t":"Iodinated Contrast","p":5632,"k":[]},{"t":"Central Venous Cannulation","p":5638,"k":[]},{"t":"Emerging Technologies: Artificial Intelligence","p":5646,"k":[]},{"t":"Prefilled Syringes","p":5652,"k":[]},{"t":"Ultrasound: Image Optimization and Two-Dimensional Artifacts","p":5656,"k":[]},{"t":"Anesthesia Breathing Systems","p":5672,"k":[]},{"t":"Target Controlled Systems and Closed Loop Systems","p":5682,"k":[]},{"t":"Noninvasive Blood Pressure Monitoring","p":5689,"k":[]},{"t":"Fluid Responsiveness","p":5698,"k":[]},{"t":"Central Venous Pressure and Pulmonary Artery Wedge Pressure","p":5712,"k":[]},{"t":"Intraoperative Hypothermia","p":5718,"k":[]},{"t":"Normal Thermoregulation","p":5725,"k":[]},{"t":"Temperature Monitoring","p":5732,"k":[]},{"t":"Venous Access and Poiseuille Law","p":5736,"k":[]},{"t":"Principles of Ultrasound","p":5743,"k":[]},{"t":"Lung Point-of-Care Ultrasound","p":5750,"k":[]},{"t":"Inferior Vena Cava Point-of-Care Ultrasound","p":5763,"k":[]},{"t":"Bladder Point-of-Care Ultrasound","p":5771,"k":[]},{"t":"Sub-ambient pressure alarm","p":5777,"k":[]},{"t":"Cylinder content: weight vs. pressure","p":5778,"k":[]},{"t":"Flowmeter: Gas properties","p":5780,"k":[]}]},{"t":"Orthopedic, ENT, Ophthalmic & Other Surgical","p":5782,"k":[{"t":"Perioperative Tourniquet Use","p":5782,"k":[]},{"t":"Management of the Postoperative Lung Transplant Patient","p":5789,"k":[]},{"t":"Anesthesia for Bariatric Surgery","p":5798,"k":[]},{"t":"Anesthesia for Robotic Prostatectomy","p":5807,"k":[]},{"t":"Bronchopleural Fistula","p":5814,"k":[]},{"t":"Peripheral Compartment Syndrome","p":5824,"k":[]},{"t":"Anesthesia for Total Hip Arthroplasty","p":5832,"k":[]},{"t":"Lung Transplantation: Anesthetic Implications","p":5844,"k":[]},{"t":"Pectus Excavatum","p":5854,"k":[]},{"t":"Anesthesia for Laparoscopic and Robotic Surgery","p":5862,"k":[]},{"t":"Anesthesia for Orthopedic Surgeries","p":5872,"k":[]},{"t":"Mediastinal Masses: Adults, Mediastinoscopy","p":5880,"k":[]},{"t":"Hypoxia During One-Lung Ventilation","p":5888,"k":[]},{"t":"Tumescent Liposuction","p":5895,"k":[]},{"t":"Bronchial Blockers for One-Lung Ventilation","p":5901,"k":[]},{"t":"Methyl Methacrylate Complications and Bone Cement Implantation Syndrome","p":5911,"k":[]},{"t":"Double-Lumen Endotracheal Tubes for One-Lung Ventilation","p":5917,"k":[]}]},{"t":"Respiratory & Pulmonary Physiology","p":5927,"k":[{"t":"High-Frequency Oscillatory Ventilation","p":5927,"k":[]},{"t":"Central Sleep Apnea","p":5934,"k":[]},{"t":"Pulmonary Function Tests","p":5945,"k":[]},{"t":"Respiratory Anatomy","p":5956,"k":[]},{"t":"Hypoxemia Chest X-ray Findings","p":5964,"k":[]},{"t":"Calculation of Pulmonary and Systemic Vascular Resistance","p":5974,"k":[]},{"t":"Lung Function: Splinting Effects","p":5982,"k":[]},{"t":"Chronic Obstructive Pulmonary Disease","p":5988,"k":[]},{"t":"Time Constant","p":5995,"k":[]},{"t":"Air Trapping During Mechanical Ventilation","p":6003,"k":[]},{"t":"Optimizing Positive End-Expiratory Pressure","p":6006,"k":[]},{"t":"Hypoxemia","p":6015,"k":[]},{"t":"Selective Digestive Decontamination in Mechanically Ventilated Patients","p":6026,"k":[]},{"t":"Gas Laws Part I","p":6031,"k":[]},{"t":"Gas Laws Part II","p":6041,"k":[]},{"t":"Gas Equations","p":6050,"k":[]},{"t":"Hypocarbia","p":6060,"k":[]},{"t":"Positive End-Expiratory Pressure","p":6066,"k":[]},{"t":"Permissive Hypercapnia","p":6074,"k":[]},{"t":"Hypercarbia","p":6079,"k":[]},{"t":"Lungs: Metabolic Function","p":6088,"k":[]},{"t":"Bronchodilators","p":6097,"k":[]},{"t":"Respiratory Quotient","p":6103,"k":[]},{"t":"Carbon Dioxide: Storage, Transport, and CO2 Dissociation Curve","p":6108,"k":[]},{"t":"Noninvasive Ventilation: CPAP and BiPAP","p":6118,"k":[]},{"t":"Helium and Heliox","p":6129,"k":[]},{"t":"Preoxygenation","p":6136,"k":[]},{"t":"Pressure Support Ventilation","p":6147,"k":[]},{"t":"Management of Patients with Acute Respiratory Distress Syndrome","p":6154,"k":[]},{"t":"Nitric Oxide","p":6161,"k":[]},{"t":"Pulmonary Embolism","p":6170,"k":[]},{"t":"Oxygenation Goals in Critically Ill Patients","p":6180,"k":[]},{"t":"Pulmonary Ventilation: Physiology","p":6188,"k":[]},{"t":"Postobstructive Pulmonary Edema","p":6195,"k":[]},{"t":"Pneumothorax","p":6202,"k":[]},{"t":"Effects of Anesthesia on the Respiratory System","p":6210,"k":[]},{"t":"Pulmonary Ventilation and Perfusion","p":6217,"k":[]},{"t":"Lung Mechanics","p":6226,"k":[]},{"t":"Oxygen Physiology","p":6237,"k":[]},{"t":"Bronchial Asthma","p":6249,"k":[]},{"t":"Status Asthmaticus","p":6260,"k":[]},{"t":"Polysomnography for Anesthesiologists","p":6267,"k":[]},{"t":"Anesthesia for Patients with Asthma","p":6273,"k":[]},{"t":"Oxygen Supply","p":6279,"k":[]},{"t":"Obstructive Sleep Apnea: Pathophysiology","p":6287,"k":[]},{"t":"Pulmonary Aspiration","p":6296,"k":[]},{"t":"Pneumonia","p":6303,"k":[]},{"t":"Obstructive Sleep Apnea: Perioperative Management","p":6310,"k":[]},{"t":"Hyperbaric Oxygen Therapy","p":6315,"k":[]},{"t":"Cystic Fibrosis","p":6321,"k":[]},{"t":"Bronchospasm","p":6330,"k":[]},{"t":"Pulmonary Function Tests","p":6335,"k":[]},{"t":"Respiratory distress syndrome: effects (peds)","p":6346,"k":[]},{"t":"VE/PaCO2 relationship: Hypoxia","p":6350,"k":[]},{"t":"Aerobic vs. anaerobic glycolysis","p":6351,"k":[]},{"t":"Pulmonary Function Tests","p":6352,"k":[]},{"t":"Hypoxemia: ventilator management","p":6363,"k":[]},{"t":"Pulmonary Function Tests","p":6365,"k":[]}]},{"t":"Neuromuscular, Genetic & Systemic Disease","p":6376,"k":[{"t":"Ankylosing Spondylitis","p":6376,"k":[]},{"t":"Rhabdomyolysis","p":6385,"k":[]},{"t":"Rheumatoid Arthritis","p":6394,"k":[]},{"t":"Marfan Syndrome","p":6402,"k":[]},{"t":"Page not found","p":6412,"k":[]},{"t":"Ehlers-Danlos Syndrome","p":6413,"k":[]},{"t":"Anatomy and Physiology of Neuromuscular Transmission","p":6423,"k":[]},{"t":"Duchenne and Becker Muscular Dystrophy","p":6434,"k":[]},{"t":"Malignant Hyperthermia","p":6449,"k":[]},{"t":"Perioperative Allergies and Anaphylaxis","p":6459,"k":[]},{"t":"Myotonic Dystrophy","p":6469,"k":[]}]},{"t":"Toxicology & Environmental Emergencies","p":6474,"k":[{"t":"Anesthesia in Wilderness and Remote Medicine","p":6474,"k":[]},{"t":"Anesthetic Management at High Altitude","p":6483,"k":[]},{"t":"Tetanus","p":6489,"k":[]},{"t":"Nerve Agents (\"Nerve Gas\")","p":6496,"k":[]},{"t":"Carbon Monoxide Poisoning","p":6506,"k":[]},{"t":"High-Altitude Illnesses","p":6514,"k":[]},{"t":"Physiologic Changes at High Altitude","p":6522,"k":[]},{"t":"Organophosphate Poisoning","p":6530,"k":[]},{"t":"Cyanide Toxicity","p":6536,"k":[]},{"t":"Methemoglobinemia","p":6541,"k":[]},{"t":"Acute Cocaine Intoxication","p":6546,"k":[]},{"t":"Serotonin Syndrome","p":6556,"k":[]}]}];
+const PDF_CHAPTERS=BOOKMARKS.map((c,i)=>({name:c.t,startPage:c.p,topics:c.k,file:'pdfs/'+CHAPTER_FILES[i]+'.pdf'}));
+PDF_CHAPTERS.forEach((c,i)=>{c.endPage=(i+1<PDF_CHAPTERS.length)?PDF_CHAPTERS[i+1].startPage-1:PDF_TOTAL_PAGES;});
+const ALL_TOPICS=[];
+PDF_CHAPTERS.forEach(c=>{c.topics.forEach(t=>{ALL_TOPICS.push({title:t.t,page:t.p,chapter:c.name});});});
+const expandedChapters=new Set();
+
+const PDF_PROG_KEY='oaSummaries_v1_pdfprogress';
+const PDF_HL_KEY='oaSummaries_v1_highlights';
+function loadPdfProgress(){try{return JSON.parse(localStorage.getItem(PDF_PROG_KEY))||{visited:{},lastPage:1};}catch(e){return{visited:{},lastPage:1};}}
+function savePdfProgress(p){try{localStorage.setItem(PDF_PROG_KEY,JSON.stringify(p));}catch(e){}}
+let pdfProgress=loadPdfProgress();
+function loadHighlights(){try{return JSON.parse(localStorage.getItem(PDF_HL_KEY))||{};}catch(e){return{};}}
+function saveHighlights(h){try{localStorage.setItem(PDF_HL_KEY,JSON.stringify(h));}catch(e){}}
+let pdfHighlights=loadHighlights();
+
+let pdfDoc=null,pdfCurPage=1,pdfRendering=false;
+
+function chapterForPage(n){for(let i=PDF_CHAPTERS.length-1;i>=0;i--){if(n>=PDF_CHAPTERS[i].startPage)return PDF_CHAPTERS[i];}return PDF_CHAPTERS[0];}
+function chapterProgress(c){let visited=0,total=c.endPage-c.startPage+1;for(let p=c.startPage;p<=c.endPage;p++){if(pdfProgress.visited[p])visited++;}return{visited,total,pct:total?Math.round(visited/total*100):0};}
+
+function renderPdfChapterList(){
+  const el=$('pdfChList');el.innerHTML='';
+  PDF_CHAPTERS.forEach((c,ci)=>{
+    const prog=chapterProgress(c);
+    const row=document.createElement('div');row.className='ch-row';
+    const head=document.createElement('div');head.className='chHead';
+    const caret=document.createElement('button');caret.className='caretBtn';
+    caret.textContent=expandedChapters.has(ci)?'▾':'▸';
+    caret.title='Show/hide topics';
+    caret.onclick=()=>{if(expandedChapters.has(ci))expandedChapters.delete(ci);else expandedChapters.add(ci);renderPdfChapterList();};
+    const b=document.createElement('button');b.className='chBtn';
+    if(pdfDoc&&c.startPage<=pdfCurPage&&pdfCurPage<=c.endPage)b.classList.add('active');
+    b.innerHTML=esc(c.name)+'<span class="cnt">p.'+c.startPage+'–'+c.endPage+' • '+prog.pct+'%</span>';
+    b.onclick=()=>{renderPdfPage(c.startPage);};
+    head.appendChild(caret);head.appendChild(b);
+    row.appendChild(head);
+    const bar=document.createElement('div');bar.className='bar';
+    const fill=document.createElement('div');fill.className='fill'+(prog.pct>=75?'':prog.pct>=30?' mid':' low');fill.style.width=prog.pct+'%';
+    bar.appendChild(fill);row.appendChild(bar);
+    if(expandedChapters.has(ci)&&c.topics.length){
+      const list=document.createElement('div');list.className='topic-list';
+      c.topics.forEach(t=>{
+        const tb=document.createElement('button');tb.className='topic-item';
+        if(pdfDoc&&pdfCurPage===t.p)tb.classList.add('active');
+        tb.innerHTML='<span class="tp">p.'+t.p+'</span>'+esc(t.t);
+        tb.onclick=(e)=>{e.stopPropagation();renderPdfPage(t.p);};
+        list.appendChild(tb);
+      });
+      row.appendChild(list);
+    }
+    el.appendChild(row);
+  });
+}
+
+function renderBookmarkSearch(q){
+  const box=$('bookmarkSearchResults');
+  q=q.trim().toLowerCase();
+  if(q.length<2){box.classList.add('hidden');box.innerHTML='';return;}
+  const matches=ALL_TOPICS.filter(t=>t.title.toLowerCase().includes(q)).slice(0,40);
+  if(!matches.length){box.innerHTML='<div class="sr-item" style="color:var(--muted);cursor:default">No matching topics</div>';box.classList.remove('hidden');return;}
+  box.innerHTML=matches.map((t,i)=>'<div class="sr-item" data-i="'+i+'"><div class="sr-ch">'+esc(t.chapter)+' • p.'+t.page+'</div>'+esc(t.title)+'</div>').join('');
+  box.classList.remove('hidden');
+  Array.from(box.children).forEach((el,i)=>{
+    el.onclick=()=>{
+      const t=matches[i];
+      if(!t)return;
+      $('bookmarkSearch').value='';
+      box.classList.add('hidden');
+      const ci=PDF_CHAPTERS.findIndex(c=>c.name===t.chapter);
+      if(ci>=0)expandedChapters.add(ci);
+      if(pdfDoc)renderPdfPage(t.page);else renderPdfChapterList();
+    };
+  });
+}
+$('bookmarkSearch').addEventListener('input',e=>renderBookmarkSearch(e.target.value));
+document.addEventListener('click',e=>{
+  if(e.target.id!=='bookmarkSearch'&&!$('bookmarkSearchResults').contains(e.target))$('bookmarkSearchResults').classList.add('hidden');
+});
+
+let currentChapterIndex=-1;
+
+function showLoadError(msg){
+  $('pdfViewCard').classList.add('hidden');
+  $('pdfLoadCard').classList.remove('hidden');
+  $('pdfLoadCard').innerHTML='<div class="pdf-loadbox"><h2>Could not load this chapter</h2><p style="color:var(--red)">'+esc(msg)+'</p><button id="retryLoadBtn" style="background:var(--blue);color:#fff;border:none;padding:12px 22px;border-radius:5px;font-weight:600;cursor:pointer">Retry</button></div>';
+  $('retryLoadBtn').onclick=()=>renderPdfPage(pdfCurPage||pdfProgress.lastPage||1);
+}
+
+async function tryAutoLoad(){
+  $('pdfLoadCard').innerHTML='<div class="pdf-loadbox"><h2>Loading…</h2><p style="color:var(--muted)">Opening the reader. This can take a few seconds.</p></div>';
+  $('pdfLoadCard').classList.remove('hidden');
+  await renderPdfPage(pdfProgress.lastPage||1);
+}
+
+async function renderPdfPage(n){
+  n=Math.max(1,Math.min(PDF_TOTAL_PAGES,n));
+  if(pdfRendering)return;
+  pdfRendering=true;
+  try{
+    const chapter=chapterForPage(n);
+    const ci=PDF_CHAPTERS.indexOf(chapter);
+    if(ci!==currentChapterIndex||!pdfDoc){
+      pdfDoc=await pdfjsLib.getDocument({url:chapter.file}).promise;
+      currentChapterIndex=ci;
+    }
+    const localPage=n-chapter.startPage+1;
+    const page=await pdfDoc.getPage(localPage);
+    const outer=$('pdfPageOuter');
+    const availW=Math.max(320,outer.clientWidth-4);
+    const base=page.getViewport({scale:1});
+    const scale=Math.min(2.2,availW/base.width);
+    const viewport=page.getViewport({scale});
+    const canvas=$('pdfCanvas');canvas.width=viewport.width;canvas.height=viewport.height;
+    const ctx=canvas.getContext('2d');
+    await page.render({canvasContext:ctx,viewport}).promise;
+    const textLayerDiv=$('pdfTextLayer');
+    textLayerDiv.innerHTML='';textLayerDiv.style.width=viewport.width+'px';textLayerDiv.style.height=viewport.height+'px';
+    textLayerDiv.style.setProperty('--scale-factor',viewport.scale);
+    $('pdfPageWrap').style.width=viewport.width+'px';$('pdfPageWrap').style.height=viewport.height+'px';
+    $('pdfHlLayer').style.width=viewport.width+'px';$('pdfHlLayer').style.height=viewport.height+'px';
+    const textContent=await page.getTextContent();
+    const task=pdfjsLib.renderTextLayer({textContentSource:textContent,textContent:textContent,container:textLayerDiv,viewport});
+    if(task&&task.promise)await task.promise;
+    pdfCurPage=n;
+    pdfProgress.visited[n]=true;pdfProgress.lastPage=n;savePdfProgress(pdfProgress);
+    $('pdfPageInput').value=n;
+    $('pdfPageTotal').textContent='/ '+PDF_TOTAL_PAGES;
+    drawHighlightsForPage(n,viewport);
+    updatePdfStats();
+    renderPdfChapterList();
+    $('pdfLoadCard').classList.add('hidden');
+    $('pdfViewCard').classList.remove('hidden');
+  }catch(err){
+    console.error(err);
+    currentChapterIndex=-1;
+    showLoadError(String((err&&err.message)||err));
+  }
+  pdfRendering=false;
+}
+
+function drawHighlightsForPage(n,viewport){
+  const layer=$('pdfHlLayer');layer.innerHTML='';
+  const list=pdfHighlights[n]||[];
+  list.forEach((hl,hi)=>{
+    hl.rects.forEach(r=>{
+      const d=document.createElement('div');d.className='hl-overlay';
+      d.style.left=(r.x*viewport.width)+'px';d.style.top=(r.y*viewport.height)+'px';
+      d.style.width=(r.w*viewport.width)+'px';d.style.height=(r.h*viewport.height)+'px';
+      d.title='Click to delete highlight';
+      d.onclick=(e)=>{e.stopPropagation();if(!confirm('Delete this highlight?'))return;pdfHighlights[n].splice(hi,1);if(!pdfHighlights[n].length)delete pdfHighlights[n];saveHighlights(pdfHighlights);renderPdfPage(n);};
+      layer.appendChild(d);
+    });
+  });
+}
+
+function updatePdfStats(){
+  const visitedCount=Object.keys(pdfProgress.visited).length;
+  const pct=Math.round(visitedCount/PDF_TOTAL_PAGES*100);
+  const ch=chapterForPage(pdfCurPage);
+  $('pdfStats').innerHTML='<div>Page<b>'+pdfCurPage+' / '+PDF_TOTAL_PAGES+'</b></div><div>Chapter<b style="font-size:13px">'+esc(ch.name)+'</b></div><div>Pages read<b>'+visitedCount+'</b></div><div>Overall<b>'+pct+'%</b></div>';
+}
+
+$('pdfPrevBtn').onclick=()=>renderPdfPage(pdfCurPage-1);
+$('pdfNextBtn').onclick=()=>renderPdfPage(pdfCurPage+1);
+$('pdfPageInput').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=parseInt(e.target.value,10);if(v)renderPdfPage(v);}});
+
+document.addEventListener('mouseup',()=>{
+  const tl=$('pdfTextLayer');
+  if(!tl||!pdfDoc){$('hlPopup').classList.add('hidden');return;}
+  const sel=window.getSelection();
+  if(!sel||sel.isCollapsed||sel.rangeCount===0||!tl.contains(sel.anchorNode)){$('hlPopup').classList.add('hidden');return;}
+  const range=sel.getRangeAt(0);
+  const rect=range.getBoundingClientRect();
+  if(rect.width===0&&rect.height===0){$('hlPopup').classList.add('hidden');return;}
+  const popup=$('hlPopup');
+  popup.style.left=Math.max(4,rect.left+rect.width/2-40)+'px';
+  popup.style.top=Math.max(4,rect.top-38)+'px';
+  popup.classList.remove('hidden');
+  popup.onclick=()=>{
+    const wrapRect=$('pdfPageWrap').getBoundingClientRect();
+    const clientRects=Array.from(range.getClientRects());
+    const rects=clientRects.map(r=>({
+      x:(r.left-wrapRect.left)/wrapRect.width,
+      y:(r.top-wrapRect.top)/wrapRect.height,
+      w:r.width/wrapRect.width,
+      h:r.height/wrapRect.height
+    }));
+    if(!pdfHighlights[pdfCurPage])pdfHighlights[pdfCurPage]=[];
+    pdfHighlights[pdfCurPage].push({rects,text:sel.toString(),color:'#fff3b0',ts:Date.now()});
+    saveHighlights(pdfHighlights);
+    sel.removeAllRanges();
+    popup.classList.add('hidden');
+    renderPdfPage(pdfCurPage);
+  };
+});
+
+$('highlightsBtn').onclick=()=>{
+  const entries=[];
+  Object.keys(pdfHighlights).forEach(pStr=>{
+    const p=+pStr;
+    (pdfHighlights[p]||[]).forEach((hl,hi)=>entries.push({page:p,hi,hl}));
+  });
+  entries.sort((a,b)=>a.page-b.page);
+  if(!entries.length){openModal('My Highlights','<div class="empty">No highlights yet. Open a page, select some text, and click 🖍 Highlight.</div>');return;}
+  let h='<div style="font-size:12px;color:var(--muted);margin-bottom:10px">'+entries.length+' highlight'+(entries.length>1?'s':'')+'</div>';
+  entries.forEach((en,idx)=>{
+    const ch=chapterForPage(en.page);
+    const snip=en.hl.text.length>200?en.hl.text.slice(0,200)+'…':en.hl.text;
+    h+='<div class="search-result" data-idx="'+idx+'"><div class="meta">'+esc(ch.name)+' • Page '+en.page+'</div>'+esc(snip)+
+       '<div style="margin-top:6px"><button class="hlJump" data-page="'+en.page+'" style="background:var(--blue);color:#fff;border:none;padding:4px 10px;border-radius:4px;font-size:11px;cursor:pointer;margin-right:6px">Jump to page</button>'+
+       '<button class="hlDel" data-page="'+en.page+'" data-hi="'+en.hi+'" style="background:#fdecea;color:#c0392b;border:1px solid #c0392b;padding:4px 10px;border-radius:4px;font-size:11px;cursor:pointer">Delete</button></div></div>';
+  });
+  openModal('My Highlights',h);
+  document.querySelectorAll('.hlJump').forEach(b=>{b.onclick=()=>{closeModal();if(pdfDoc)renderPdfPage(+b.dataset.page);};});
+  document.querySelectorAll('.hlDel').forEach(b=>{b.onclick=()=>{
+    if(!confirm('Delete this highlight?'))return;
+    const p=+b.dataset.page,hi=+b.dataset.hi;
+    pdfHighlights[p].splice(hi,1);if(!pdfHighlights[p].length)delete pdfHighlights[p];
+    saveHighlights(pdfHighlights);
+    document.getElementById('highlightsBtn').click();
+  };});
+};
+
+$('resetProgBtn').onclick=()=>{
+  if(!confirm('Reset all reading progress (pages read)? Highlights are kept.'))return;
+  pdfProgress={visited:{},lastPage:pdfProgress.lastPage||1};
+  savePdfProgress(pdfProgress);
+  renderPdfChapterList();
+  if(pdfDoc)updatePdfStats();
+};
+
+$('exportBtn').onclick=()=>{
+  const backup={progress:pdfProgress,highlights:pdfHighlights,exportedAt:new Date().toISOString()};
+  const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='oa-summaries-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+$('importBtn').onclick=()=>$('backupFileInput').click();
+$('backupFileInput').addEventListener('change',async(e)=>{
+  const file=e.target.files[0];if(!file)return;
+  e.target.value='';
+  try{
+    const data=JSON.parse(await file.text());
+    if(!confirm('Import backup from '+(data.exportedAt||'unknown date')+'? This will overwrite your current progress and highlights.'))return;
+    pdfProgress=data.progress||{visited:{},lastPage:1};
+    pdfHighlights=data.highlights||{};
+    savePdfProgress(pdfProgress);
+    saveHighlights(pdfHighlights);
+    renderPdfChapterList();
+    if(pdfDoc)renderPdfPage(pdfProgress.lastPage||1);
+    alert('Backup imported.');
+  }catch(err){
+    alert('Could not read backup file: '+err);
+  }
+});
+
+renderPdfChapterList();
+tryAutoLoad();
+</script>
+</body>
+</html>
